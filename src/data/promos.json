@@ -1,0 +1,42 @@
+{
+  "horizontalBanners": [
+    {
+      "id": "banner-flagship-equipos",
+      "mode": "flagship",
+      "label": "Equipos certificados",
+      "image": "/hero-iphone.jpg",
+      "linkHref": "/catalogo",
+      "enabled": true,
+      "eyebrow": "TecnoTrade PTY",
+      "titlePrefix": "Equipos",
+      "titleAccent": "certificados.",
+      "subtitle": "iPhone, Android y accesorios",
+      "ctaLabel": "Ver catálogo"
+    },
+    {
+      "id": "banner-tradein-horizontal",
+      "mode": "image",
+      "label": "¿Un iPhone en No Disponible? Nosotros los compramos",
+      "image": "/promos/promo-tradein-horizontal.jpg",
+      "linkHref": "/vender",
+      "enabled": true
+    },
+    {
+      "id": "banner-repairs-horizontal",
+      "mode": "image",
+      "label": "Pantallas originales de iPhone y tapas traseras en TecnoTrade",
+      "image": "/promos/promo-repairs-horizontal.jpg",
+      "linkHref": "/reparaciones",
+      "enabled": true
+    }
+  ],
+  "verticalPoster": {
+    "enabled": true,
+    "title": "Deja de buscar reparaciones de mala calidad — Cotiza en TecnoTrade",
+    "captionLeft": "Taller especializado",
+    "ctaLabel": "Ir al cotizador",
+    "image": "/promos/promo-repairs-vertical.jpg",
+    "linkHref": "/reparaciones"
+  },
+  "updatedAt": "2026-12-17T21:12:37.437Z"
+}

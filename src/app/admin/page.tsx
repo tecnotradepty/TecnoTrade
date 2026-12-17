@@ -21,7 +21,8 @@ import {
   Check,
   Lock,
   LogOut,
-  KeyRound
+  KeyRound,
+  LayoutGrid
 } from "lucide-react";
 import {
   DEFAULT_PRODUCT_IMAGE,
@@ -31,62 +32,8 @@ import {
   normalizeProductImages,
 } from "@/types/inventory";
 import { RepairItem, RepairBrand, RepairCategory, RepairQuality } from "@/data/repairCatalog";
-
-/**
- * Comprime una imagen en el navegador mediante HTML5 Canvas (máx. 1200px, JPEG 82%)
- * para mantener cada foto en ~90-120 KB y permitir hasta 3 fotos por publicación sin saturar Redis.
- */
-async function compressImageToDataUrl(file: File, maxDimension = 1200, quality = 0.82): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-
-    img.onload = () => {
-      try {
-        let { width, height } = img;
-        if (width > maxDimension || height > maxDimension) {
-          if (width >= height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, width);
-        canvas.height = Math.max(1, height);
-
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          URL.revokeObjectURL(objectUrl);
-          reject(new Error("No se pudo inicializar el lienzo de compresión"));
-          return;
-        }
-
-        // Fondo blanco por si la imagen original es PNG transparente
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-        const dataUrl = canvas.toDataURL("image/jpeg", quality);
-        URL.revokeObjectURL(objectUrl);
-        resolve(dataUrl);
-      } catch (err) {
-        URL.revokeObjectURL(objectUrl);
-        reject(err);
-      }
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error("No se pudo leer el archivo de imagen"));
-    };
-
-    img.src = objectUrl;
-  });
-}
+import { compressImageToDataUrl } from "@/lib/imageCompression";
+import AdminPromosManager from "@/components/AdminPromosManager";
 
 const CATEGORIES: ProductCategory[] = [
   "iPhone",
@@ -186,8 +133,10 @@ export default function AdminPage() {
     setPinError("");
   };
 
-  // Pestaña activa del panel Admin: "inventario" (Equipos en Venta) o "reparaciones" (Taller)
-  const [adminTab, setAdminTab] = useState<"inventario" | "reparaciones">("inventario");
+  // Pestaña activa del panel Admin: "inventario", "reparaciones" o "promos" (Banners y Portada)
+  const [adminTab, setAdminTab] = useState<"inventario" | "reparaciones" | "promos">("inventario");
+  const [promosCount, setPromosCount] = useState<number>(3);
+  const openCreateBannerRef = useRef<(() => void) | null>(null);
 
   // ==============================================================
   // ESTADO 1: INVENTARIO DE EQUIPOS EN VENTA
@@ -305,6 +254,16 @@ export default function AdminPage() {
   useEffect(() => {
     fetchProducts();
     fetchRepairs();
+    fetch("/api/promos", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.horizontalBanners)) {
+          setPromosCount(data.horizontalBanners.length);
+        }
+      })
+      .catch(() => {
+        // Silencioso
+      });
   }, []);
 
   // ==============================================================
@@ -948,13 +907,21 @@ export default function AdminPage() {
               <Plus className="w-4 h-4" />
               <span>Publicar Producto</span>
             </button>
-          ) : (
+          ) : adminTab === "reparaciones" ? (
             <button
               onClick={handleOpenCreateRepair}
               className="bg-zinc-900 hover:bg-black text-white text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-full transition-all flex items-center gap-2 shadow-sm btn-tactile"
             >
               <Plus className="w-4 h-4" />
               <span>Nueva Reparación</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => openCreateBannerRef.current?.()}
+              className="bg-zinc-900 hover:bg-black text-white text-xs sm:text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-full transition-all flex items-center gap-2 shadow-sm btn-tactile"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nuevo Banner</span>
             </button>
           )}
         </div>
@@ -963,12 +930,12 @@ export default function AdminPage() {
       {/* CONTENIDO PRINCIPAL */}
       <main className="max-w-6xl mx-auto px-6 pt-8">
 
-        {/* SELECTOR DE MÓDULO (INVENTARIO DE VENTA VS CATÁLOGO DE REPARACIONES) */}
+        {/* SELECTOR DE MÓDULO (INVENTARIO, REPARACIONES Y BANNERS DE PORTADA) */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-          <div className="inline-flex p-1.5 bg-white rounded-full border border-black/[0.06] shadow-2xs">
+          <div className="inline-flex flex-wrap p-1.5 bg-white rounded-3xl sm:rounded-full border border-black/[0.06] shadow-2xs gap-1">
             <button
               onClick={() => setAdminTab("inventario")}
-              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all btn-tactile ${
+              className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all btn-tactile ${
                 adminTab === "inventario"
                   ? "bg-zinc-900 text-white shadow-xs"
                   : "text-zinc-600 hover:text-zinc-950"
@@ -979,7 +946,7 @@ export default function AdminPage() {
             </button>
             <button
               onClick={() => setAdminTab("reparaciones")}
-              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all btn-tactile ${
+              className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all btn-tactile ${
                 adminTab === "reparaciones"
                   ? "bg-zinc-900 text-white shadow-xs"
                   : "text-zinc-600 hover:text-zinc-950"
@@ -987,6 +954,17 @@ export default function AdminPage() {
             >
               <Wrench className="w-4 h-4" />
               <span>Catálogo de Reparaciones ({repairs.length})</span>
+            </button>
+            <button
+              onClick={() => setAdminTab("promos")}
+              className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all btn-tactile ${
+                adminTab === "promos"
+                  ? "bg-zinc-900 text-white shadow-xs"
+                  : "text-zinc-600 hover:text-zinc-950"
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" />
+              <span>Banners y Portada ({promosCount})</span>
             </button>
           </div>
         </div>
@@ -1466,6 +1444,19 @@ export default function AdminPage() {
               </div>
             )}
           </>
+        )}
+
+        {/* ============================================================== */}
+        {/* MÓDULO 3: BANNERS Y PROMOCIONES DE PORTADA */}
+        {/* ============================================================== */}
+        {adminTab === "promos" && (
+          <AdminPromosManager
+            showNotification={showNotification}
+            registerOpenCreate={(fn) => {
+              openCreateBannerRef.current = fn;
+            }}
+            onCountChange={(count) => setPromosCount(count)}
+          />
         )}
 
       </main>

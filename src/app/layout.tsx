@@ -1,5 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Cormorant_Garamond, Playfair_Display } from "next/font/google";
+import {
+  Geist,
+  Geist_Mono,
+  Cormorant_Garamond,
+  Playfair_Display,
+} from "next/font/google";
+import { SITE_URL } from "@/lib/constants";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,8 +33,18 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "TecnoTrade | Taller de Reparación & Venta de Móviles",
-  description: "Dispositivos certificados, reparación exprés y catálogo garantizado.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "TecnoTrade | Equipos Certificados & Taller en Panamá",
+    template: "%s | TecnoTrade PTY",
+  },
+  description:
+    "Equipos verificados, accesorios y taller de reparación especializado en Ciudad de Panamá.",
+  openGraph: {
+    siteName: "TecnoTrade PTY",
+    locale: "es_PA",
+    type: "website",
+  },
 };
 
 export default function RootLayout({
@@ -37,8 +53,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${playfair.variable} scroll-smooth`}>
-      <body className="min-h-screen bg-[#F4F4F7] text-zinc-900 antialiased selection:bg-zinc-900 selection:text-white">
+    <html
+      lang="es"
+      className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${playfair.variable} scroll-smooth`}
+    >
+      <body className="min-h-screen bg-[#F5F6F8] text-[#14171F] antialiased selection:bg-[#1B57F2] selection:text-white">
         {children}
       </body>
     </html>

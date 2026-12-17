@@ -3,6 +3,7 @@ import path from "path";
 import { Redis } from "@upstash/redis";
 import { InventoryProduct } from "@/types/inventory";
 import { RepairItem } from "@/data/repairCatalog";
+import { DEFAULT_PROMO_CONFIG, PromoConfig, normalizePromoConfig } from "@/types/promos";
 
 // ============================================================================
 // CONEXIÓN CLOUD REDIS (Vercel KV / Upstash Redis)
@@ -106,14 +107,17 @@ if (redisUrl && redisToken) {
 // Claves de almacenamiento en la base de datos Redis
 const REDIS_PRODUCTS_KEY = "tecnotrade:products";
 const REDIS_REPAIRS_KEY = "tecnotrade:repairs";
+const REDIS_PROMOS_KEY = "tecnotrade:promos";
 
 // Rutas locales de archivos de datos (utilizadas en desarrollo y como semilla inicial)
 const LOCAL_INVENTORY_FILE = path.join(process.cwd(), "src", "data", "inventory.json");
 const LOCAL_REPAIRS_FILE = path.join(process.cwd(), "src", "data", "repairs.json");
+const LOCAL_PROMOS_FILE = path.join(process.cwd(), "src", "data", "promos.json");
 
 // Fallback temporal en /tmp (único directorio con permiso de escritura en Vercel Serverless)
 const TMP_INVENTORY_FILE = "/tmp/tecnotrade_inventory.json";
 const TMP_REPAIRS_FILE = "/tmp/tecnotrade_repairs.json";
+const TMP_PROMOS_FILE = "/tmp/tecnotrade_promos.json";
 
 // Singleton en memoria para serverless caliente
 declare global {
@@ -121,6 +125,8 @@ declare global {
   var __tecnotrade_products__: InventoryProduct[] | undefined;
   // eslint-disable-next-line no-var
   var __tecnotrade_repairs__: RepairItem[] | undefined;
+  // eslint-disable-next-line no-var
+  var __tecnotrade_promos__: PromoConfig | undefined;
 }
 
 // ============================================================================
@@ -320,6 +326,99 @@ export async function saveRepairs(repairs: RepairItem[]): Promise<boolean> {
   }
 
   return true;
+}
+
+// ============================================================================
+// BANNERS Y PROMOCIONES DE PORTADA
+// ============================================================================
+
+function readLocalPromos(): PromoConfig {
+  if (globalThis.__tecnotrade_promos__ !== undefined) {
+    return globalThis.__tecnotrade_promos__;
+  }
+
+  try {
+    if (fs.existsSync(TMP_PROMOS_FILE)) {
+      const data = fs.readFileSync(TMP_PROMOS_FILE, "utf-8");
+      const parsed = normalizePromoConfig(JSON.parse(data));
+      globalThis.__tecnotrade_promos__ = parsed;
+      return parsed;
+    }
+  } catch {
+    // Continuar al archivo local
+  }
+
+  try {
+    if (fs.existsSync(LOCAL_PROMOS_FILE)) {
+      const data = fs.readFileSync(LOCAL_PROMOS_FILE, "utf-8");
+      const parsed = normalizePromoConfig(JSON.parse(data));
+      globalThis.__tecnotrade_promos__ = parsed;
+      return parsed;
+    }
+  } catch (err) {
+    console.error("[Storage] Error al leer promos.json local:", err);
+  }
+
+  return normalizePromoConfig(DEFAULT_PROMO_CONFIG);
+}
+
+/**
+ * Obtiene la configuración de banners de la portada (carrusel + póster vertical).
+ */
+export async function getPromos(): Promise<PromoConfig> {
+  if (redisClient) {
+    try {
+      const remote = await redisClient.get<PromoConfig>(REDIS_PROMOS_KEY);
+      if (remote !== null && typeof remote === "object") {
+        const normalized = normalizePromoConfig(remote);
+        globalThis.__tecnotrade_promos__ = normalized;
+        return normalized;
+      }
+
+      const initial = readLocalPromos();
+      await redisClient.set(REDIS_PROMOS_KEY, initial);
+      globalThis.__tecnotrade_promos__ = initial;
+      return initial;
+    } catch (err) {
+      console.error("[Storage] Error al leer promos de Redis, usando fallback local:", err);
+    }
+  }
+
+  return readLocalPromos();
+}
+
+/**
+ * Guarda la configuración de banners y promociones de la portada.
+ */
+export async function savePromos(config: PromoConfig): Promise<PromoConfig> {
+  const normalized = normalizePromoConfig({
+    ...config,
+    updatedAt: new Date().toISOString(),
+  });
+
+  globalThis.__tecnotrade_promos__ = normalized;
+
+  if (redisClient) {
+    try {
+      await redisClient.set(REDIS_PROMOS_KEY, normalized);
+    } catch (err) {
+      console.error("[Storage] Error al guardar promos en Redis:", err);
+    }
+  }
+
+  try {
+    fs.writeFileSync(TMP_PROMOS_FILE, JSON.stringify(normalized, null, 2), "utf-8");
+  } catch {
+    // Silencioso en Vercel si no aplica
+  }
+
+  try {
+    fs.writeFileSync(LOCAL_PROMOS_FILE, JSON.stringify(normalized, null, 2), "utf-8");
+  } catch {
+    // Normal en Vercel
+  }
+
+  return normalized;
 }
 
 /**

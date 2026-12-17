@@ -95,8 +95,8 @@ export default function ProductDetailModal({
   const handleWhatsAppProduct = () => {
     const details = product.subtitle ? ` (${product.subtitle})` : "";
     const msg = isAvailable
-      ? `¡Hola TecnoTrade! Me interesa el equipo *${product.name}*${details} publicado en $${product.price}. ¿Sigue disponible?`
-      : `¡Hola TecnoTrade! Vi el equipo *${product.name}*${details} en su catálogo y me gustaría saber si pronto tendrán stock disponible.`;
+      ? `Me interesa: *${product.name}*${details} — $${product.price}. ¿Disponible?`
+      : `Consulta de stock: *${product.name}*${details}.`;
     window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
@@ -108,14 +108,17 @@ export default function ProductDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4 md:p-6 animate-fadeIn"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 md:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={product.name}
     >
       <div
-        className="bg-white w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-5xl sm:rounded-[2rem] overflow-hidden shadow-2xl flex flex-col md:flex-row animate-scaleIn"
+        className="absolute inset-0 bg-black/75 backdrop-blur-xs animate-backdropFade"
+        onClick={onClose}
+      />
+      <div
+        className="relative z-10 bg-white w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-5xl sm:rounded-[2rem] overflow-hidden shadow-2xl flex flex-col md:flex-row animate-scaleIn"
         onClick={(e) => e.stopPropagation()}
       >
         {/* COLUMNA IZQUIERDA: VISOR DE FOTOS ESTILO MARKETPLACE */}
@@ -316,11 +319,11 @@ export default function ProductDetailModal({
               </p>
             </div>
 
-            {/* Garantía y ubicación */}
+            {/* Verificación y ubicación */}
             <div className="bg-[#F5F7FC] rounded-2xl p-4 space-y-2.5 border border-slate-200/60">
               <div className="flex items-center gap-2.5 text-xs font-semibold text-[#14171F]">
                 <ShieldCheck className="w-4 h-4 text-[#1B57F2] shrink-0" />
-                <span>Garantía de 6 meses por funcionamiento</span>
+                <span>Equipo revisado y verificado en taller</span>
               </div>
               <div className="flex items-center gap-2.5 text-xs text-slate-600">
                 <MapPin className="w-4 h-4 text-slate-500 shrink-0" />
@@ -338,7 +341,7 @@ export default function ProductDetailModal({
               className={`flex-1 py-3 px-4 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                 justAdded
                   ? "bg-emerald-600 text-white"
-                  : "clay-btn-blue text-white"
+                  : "bg-[#1B57F2] hover:bg-[#154BE0] text-white"
               }`}
             >
               {justAdded ? (
